@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jogo da Velha com Minimax</title>
+<meta name="claude:search" content="Jogo da velha (tic-tac-toe) 3x3 com tema de bits e bytes, em que 1 substitui o X e 0 substitui o O, contra uma IA com Minimax e poda alfa-beta. O jogador escolhe o nível (8-bit, 16-bit ou 64-bit) e quem começa, com placar em binário. Visual de terminal retrô, fonte monoespaçada verde fosforescente e linhas de varredura.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#05080a;--panel:#0b1410;--ink:#b6f5c8;--muted:#4f8a64;--line:#1c3a28;--one:#39ff88;--zero:#3fd8ff;--win:#173d26;--glow:0 0 8px rgba(57,255,136,.55)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;display:flex;justify-content:center;padding:24px 16px;background-image:radial-gradient(ellipse at top,#0d2016 0%,var(--bg) 65%)}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+main{width:100%;max-width:440px;position:relative;z-index:1}
+h1{font-size:1.45rem;margin:0 0 4px;color:var(--one);text-shadow:var(--glow);letter-spacing:.02em}
+h1 .cur{animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.sub{color:var(--muted);margin:0 0 20px;font-size:.82rem}
+.group{margin-bottom:14px}
+.label{font-size:.72rem;letter-spacing:.06em;color:var(--muted);margin-bottom:6px}
+.seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px;gap:4px}
+.seg button{flex:1;border:0;background:transparent;color:var(--ink);padding:9px 4px;border-radius:4px;font:inherit;font-size:.8rem;cursor:pointer;line-height:1.3}
+.seg button small{display:block;color:var(--muted);font-size:.68rem}
+.seg button.on{background:var(--one);color:#03140a;font-weight:800;box-shadow:var(--glow)}
+.seg button.on small{color:#0b3a1d}
+.seg button:focus-visible,.cell:focus-visible,.btn:focus-visible{outline:2px solid var(--zero);outline-offset:2px}
+</style>
+<main>
+  <h1>&gt; jogo_da_velha.bin<span class="cur">_</span></h1>
+  <p class="sub">// você vs. IA · minimax + poda alfa-beta</p>
+
+  <div class="group">
+    <div class="label">$ set --nivel</div>
+    <div class="seg" id="nivel">
+      <button data-v="facil">8-bit<small>fácil</small></button>
+      <button data-v="medio" class="on">16-bit<small>médio</small></button>
+      <button data-v="dificil">64-bit<small>difícil</small></button>
+    </div>
+  </div>
+  <div class="group">
+    <div class="label">$ set --inicio</div>
+    <div class="seg" id="inicio">
+      <button data-v="humano" class="on">você = 1<small>começa</small></button>
+      <button data-v="ia">CPU = 1<small>começa</small></button>
+    </div>
+  </div>
+
+<style>
+.status{font-size:.95rem;font-weight:600;min-height:1.6em;margin:18px 0 12px;color:var(--one);text-shadow:var(--glow)}
+.board{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:var(--line);padding:6px;border-radius:8px;aspect-ratio:1;border:1px solid #2a5a3c;box-shadow:0 0 24px rgba(57,255,136,.12)}
+.cell{position:relative;background:var(--panel);border:0;border-radius:4px;font-family:inherit;font-size:clamp(2.6rem,15vw,4.6rem);font-weight:800;cursor:pointer;color:var(--ink);display:flex;align-items:center;justify-content:center;transition:background .2s}
+.cell::before{content:attr(data-addr);position:absolute;top:5px;left:7px;font-size:.6rem;font-weight:400;color:var(--muted);opacity:.7}
+.cell:not(:disabled):hover{background:#102219}
+.cell:disabled{cursor:default}
+.cell.s1{color:var(--one);text-shadow:0 0 14px rgba(57,255,136,.7)}
+.cell.s0{color:var(--zero);text-shadow:0 0 14px rgba(63,216,255,.7)}
+.cell.win{background:var(--win);animation:pulse .9s ease-in-out 2}
+.cell span{animation:pop .2s steps(3)}
+@keyframes pop{from{opacity:0;filter:blur(3px)}to{opacity:1;filter:none}}
+@keyframes pulse{50%{background:#25633d}}
+</style>
+  <div class="status" id="status" aria-live="polite"></div>
+  <div class="board" id="board"></div>
+
+<style>
+.score{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:18px 0 12px}
+.score div{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 6px;text-align:center}
+.score b{display:block;font-size:1.35rem;color:var(--one)}
+.score code{display:block;font-size:.66rem;color:var(--muted);margin:2px 0}
+.score small{color:var(--ink);font-size:.72rem}
+.actions{display:flex;gap:6px}
+.btn{flex:1;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:11px;border-radius:6px;font:inherit;font-size:.82rem;font-weight:600;cursor:pointer}
+.btn.primary{background:var(--one);color:#03140a;border-color:var(--one);box-shadow:var(--glow)}
+.info{color:var(--muted);font-size:.74rem;margin-top:14px;line-height:1.6}
+</style>
+  <div class="score">
+    <div><b id="sV">0</b><code id="bV">0b0000</code><small>você</small></div>
+    <div><b id="sE">0</b><code id="bE">0b0000</code><small>empates</small></div>
+    <div><b id="sC">0</b><code id="bC">0b0000</code><small>CPU</small></div>
+  </div>
+  <div class="actions">
+    <button class="btn primary" id="novo">./nova_partida</button>
+    <button class="btn" id="zerar">reset --placar</button>
+  </div>
+  <p class="info">/* 8-bit: jogadas quase sempre aleatórias.<br>&nbsp;* 16-bit: minimax com busca rasa e alguns bit flips.<br>&nbsp;* 64-bit: minimax completo, imbatível. Empatar já é vitória. */</p>
+</main>
+
+<script>
+const LINHAS=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+let tab, humano, ia, vez, fim, nivel='medio', inicio='humano';
+const placar={V:0,E:0,C:0};
+const $=id=>document.getElementById(id);
+const boardEl=$('board');
+
+for(let i=0;i<9;i++){const b=document.createElement('button');b.className='cell';b.dataset.addr='0x'+i.toString(16).toUpperCase().padStart(2,'0');b.setAttribute('aria-label','Casa '+(i+1));b.onclick=()=>jogarHumano(i);boardEl.appendChild(b)}
+const cells=[...boardEl.children];
+
+function vencedor(t){
+  for(const [a,b,c] of LINHAS) if(t[a]&&t[a]===t[b]&&t[a]===t[c]) return {j:t[a],linha:[a,b,c]};
+  return t.every(Boolean)?{j:'empate'}:null;
+}
+const livres=t=>t.reduce((r,v,i)=>(v?r:r.concat(i)),[]);
+
+// Minimax com poda alfa-beta. Vitórias mais rápidas valem mais.
+function minimax(t,prof,max,alfa,beta,limite){
+  const r=vencedor(t);
+  if(r){ if(r.j===ia) return 10-prof; if(r.j===humano) return prof-10; return 0; }
+  if(prof>=limite) return 0;
+  if(max){
+    let melhor=-Infinity;
+    for(const i of livres(t)){t[i]=ia;melhor=Math.max(melhor,minimax(t,prof+1,false,alfa,beta,limite));t[i]=null;alfa=Math.max(alfa,melhor);if(beta<=alfa)break}
+    return melhor;
+  }else{
+    let melhor=Infinity;
+    for(const i of livres(t)){t[i]=humano;melhor=Math.min(melhor,minimax(t,prof+1,true,alfa,beta,limite));t[i]=null;beta=Math.min(beta,melhor);if(beta<=alfa)break}
+    return melhor;
+  }
+}
+function melhorJogada(limite){
+  let melhor=-Infinity, opcoes=[];
+  for(const i of livres(tab)){
+    tab[i]=ia; const v=minimax(tab,1,false,-Infinity,Infinity,limite); tab[i]=null;
+    if(v>melhor){melhor=v;opcoes=[i]} else if(v===melhor) opcoes.push(i);
+  }
+  return opcoes[Math.floor(Math.random()*opcoes.length)];
+}
+function aleatoria(){const l=livres(tab);return l[Math.floor(Math.random()*l.length)]}
+function escolherJogada(){
+  if(nivel==='facil') return Math.random()<0.15?melhorJogada(9):aleatoria();
+  if(nivel==='medio') return Math.random()<0.25?aleatoria():melhorJogada(2);
+  return melhorJogada(9);
+}
+
+const bin=n=>'0b'+n.toString(2).padStart(4,'0');
+function atualizarPlacar(){
+  [['V','sV','bV'],['E','sE','bE'],['C','sC','bC']].forEach(([k,s,b])=>{$(s).textContent=placar[k];$(b).textContent=bin(placar[k])});
+}
+function setStatus(){ $('status').textContent = vez===humano?'> sua vez ['+humano+']_':'> CPU processando...'; }
+function render(){
+  tab.forEach((v,i)=>{const c=cells[i];c.className='cell'+(v?' s'+v:'');c.innerHTML=v?'<span>'+v+'</span>':'';c.disabled=!!v||fim||vez!==humano});
+}
+function marcar(i,j){
+  tab[i]=j; const r=vencedor(tab);
+  if(r){
+    fim=true;
+    if(r.j==='empate'){placar.E++;$('status').textContent='> EMPATE // 0x00'}
+    else if(r.j===humano){placar.V++;$('status').textContent='> VOCÊ VENCEU // 0x01'}
+    else{placar.C++;$('status').textContent='> CPU VENCEU // segfault humano'}
+    render(); if(r.linha) r.linha.forEach(k=>cells[k].classList.add('win'));
+    atualizarPlacar(); return;
+  }
+  vez = j===humano?ia:humano; setStatus(); render();
+  if(vez===ia) setTimeout(jogarIA,420);
+}
+function jogarHumano(i){ if(fim||vez!==humano||tab[i]) return; marcar(i,humano) }
+function jogarIA(){ if(fim) return; marcar(escolherJogada(),ia) }
+
+function novaPartida(){
+  tab=Array(9).fill(null); fim=false;
+  humano = inicio==='humano'?'1':'0'; ia = humano==='1'?'0':'1'; vez='1';
+  setStatus(); render();
+  if(vez===ia) setTimeout(jogarIA,420);
+}
+function seg(id,cb){
+  const el=$(id);
+  el.querySelectorAll('button').forEach(b=>b.onclick=()=>{el.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');cb(b.dataset.v)});
+}
+seg('nivel',v=>{nivel=v;novaPartida()});
+seg('inicio',v=>{inicio=v;novaPartida()});
+$('novo').onclick=novaPartida;
+$('zerar').onclick=()=>{placar.V=placar.E=placar.C=0;atualizarPlacar()};
+novaPartida();
+</script>
+</body>
+</html>
