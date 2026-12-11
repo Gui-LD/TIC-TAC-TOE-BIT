@@ -90,7 +90,7 @@ O projeto também explora conceitos de lógica computacional, tomada de decisão
 
 ## 📱 Compatibilidade
 
-Desenvolvido com HTML, CSS e JavaScript. Pode ser executado em navegadores modernos para computador e dispositivos móveis.
+Pode ser executado em navegadores modernos para computador e dispositivos móveis.
 
 ## 📄 Licença
 
